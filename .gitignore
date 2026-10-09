@@ -1,0 +1,43 @@
+# Compilation Files 
+*.o
+*.out
+*.a
+*.so
+# Local Executables
+solver
+main
+*.exe
+# final executable name
+
+# Debugging & Profiling (e.g., Valgrind)
+vgcore.*
+callgrind.out.*
+massif.out.*
+gmon.out
+
+# Temporary & Log Files
+*~
+*.swp
+*.swo
+core
+*.log
+
+# Editors & IDEs
+.vscode/
+.idea/
+*.suo
+*.user
+compile_commands.json
+
+# Operating System
+.DS_Store
+Thumbs.db
+
+# Images & Datasets
+# Archives
+*.zip
+*.tar.gz
+*.rar
+
+# /raw_datasets/
+# Uncomment later if needed

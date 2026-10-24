@@ -1,6 +1,11 @@
 #ifndef SOLVER_H
 #define SOLVER_H
 
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+
 /*
 Structure representing the resolved data from the neural network.
 Defined by the interface contract for integration between modules.

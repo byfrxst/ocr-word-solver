@@ -2,34 +2,39 @@
 #define SOLVER_H
 
 /*
-Structure representing the word search grid.
-Contains the 2D array of characters and its dimensions.
+Structure representing the resolved data from the neural network.
+Defined by the interface contract for integration between modules.
 */
 typedef struct {
-    char **matrix;
-    int rows;
-    int cols;
-} Grid;
+    char **grid;
+    int grid_rows;
+    int grid_cols;
+    
+    char **words;
+    int word_count;
+} SolvedData;
 
 /*
-Parses the given text file and allocates the grid structure.
-Counts the dimensions to safely allocate the 2D character array.
-Returns a pointer to the newly allocated Grid, or NULL on error.
+Parses the given text file and allocates the SolvedData structure.
+For the CLI solver, it populates the grid and its dimensions.
+The 'words' array can be left NULL for the first defense.
+Returns a pointer to the allocated SolvedData, or NULL on error.
 */
-Grid *load_grid(const char *filename);
+SolvedData *load_grid_from_file(const char *filename);
 
 /*
-Frees all dynamically allocated memory associated with the given grid.
-Prevents memory leaks (to be tested with valgrind).
+Frees all dynamically allocated memory associated with SolvedData.
+Includes freeing the grid, the words array (if any), and the struct.
+Essential to prevent memory leaks with valgrind or address sanitizer.
 */
-void free_grid(Grid *grid);
+void free_solved_data(SolvedData *data);
 
 /*
 Searches for a word in all 8 directions within the grid.
 Starts by finding the first letter, then explores vectors.
-Word matching is case-insensitive.
+Word matching must be case-insensitive.
 Returns 1 if found (updating coordinates x0, y0, x1, y1), 0 otherwise.
 */
-int find_word(const Grid *grid, const char *word, int *x0, int *y0, int *x1, int *y1);
+int find_word(const SolvedData *data, const char *word, int *x0, int *y0, int *x1, int *y1);
 
-#endif /* !SOLVER_H */
+#endif /* SOLVER_H */

@@ -32,4 +32,4 @@ Returns 1 if found (updating coordinates x0, y0, x1, y1), 0 otherwise.
 */
 int find_word(const Grid *grid, const char *word, int *x0, int *y0, int *x1, int *y1);
 
-#endif /* !SOLVER_H */
+#endif /* SOLVER_H */

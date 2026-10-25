@@ -39,7 +39,7 @@ void free_solved_data(SolvedData *data)
     }
 
     free(data);
-    retrun;
+    return;
 }
 
 SolvedData *load_grid_from_file(const char *filename)
@@ -65,7 +65,7 @@ SolvedData *load_grid_from_file(const char *filename)
     size_t len = 0;
     ssize_t nread; 
 
-    //1st pass: count grid dimensions
+    //1st pass: count grid dimens
     while ((nread = getline(&line, &len, file)) != -1)
     {
         if (rows == 0)
@@ -112,7 +112,7 @@ SolvedData *load_grid_from_file(const char *filename)
         data->grid[i] = malloc((cols + 1) * sizeof(char));
         if (data->grid[i] == NULL)
         {
-            //Clean up prev allocs rows on fails to avoid leaks
+            //clean up prev allocs rows on fails to avoid leaks
             for (int j = 0; j < i; j++)
             {
                 free(data->grid[j]);

@@ -1,7 +1,7 @@
 #include "../include/solver.h"
 
-/*helper function to safely allocate memory and avoid silent failures*/
-/*if (ptr==NULL) return NULL does not work bcse it can do memory leak*/
+/*helper function to safely allocate memory and avoid silent failures
+if (ptr==NULL) return NULL does not work bcse it can do memory leak*/
 void *safe_malloc(size_t size)
 {
     void *ptr = malloc(size);
@@ -168,15 +168,57 @@ SolvedData *load_grid_from_file(const char *filename)
 
 int find_word(const SolvedData *data, const char *word, int *x0, int *y0, int *x1, int *y1)
 {
-    int len = strlen(word);
+    int len=strlen(word);
     
-    int dirs[8][2] = {
+    int dirs[8][2]= {
         {-1, -1}, {0, -1}, {1, -1},
         {-1, 0},           {1, 0},
         {-1, 1},  {0, 1},  {1, 1}
         };
 
+    for (int y=0; y <data->grid_rows; y++)
+    {
+        for (int x=0; x < data->grid_cols; x++)
+        {
+            //only if 1st letter corresps
+            if (tolower(data->grid[y][x])== tolower(word[0]))
+            {
+                for (int d=0;d < 8; d++)
+                {
+                    int k =1;
+                    int match = 1;
 
+                    //while word unfinished and it works
+                    while ((k < len) && (match == 1))
+                    {
+                        int nx = x + k * dirs[d][0];
+                        int ny = y + k * dirs[d][1];
+
+                        //verify limits and letter
+                        if ((nx >= 0) && (nx < data->grid_cols) && (ny >= 0) && (ny < data->grid_rows) && (tolower(data->grid[ny][nx]) == tolower(word[k])))
+                        {
+                            k++;
+                        }
+                        else
+                        {
+                            match = 0; //artificial break #nobreaksinloopsforstan
+                        }
+                    }
+
+                    if ((match == 1) && (k == len))
+                    {
+                        *x0=x;
+                        *y0=y;
+                        //end coos calc with d
+                        *x1 =x + (len - 1) *dirs[d][0];
+                        *y1 = y +(len- 1) * dirs[d][1];
+
+                        return 1;
+                    }
+                }
+            }
+        }
+    }
 
     return 0;
 }

@@ -1,6 +1,6 @@
 #include "../include/solver.h"
 
-/*Helper function to safely allocate memory and avoid silent failures*/
+/*helper function to safely allocate memory and avoid silent failures*/
 /*if (ptr==NULL) return NULL does not work bcse it can do memory leak*/
 void *safe_malloc(size_t size)
 {
@@ -168,5 +168,7 @@ SolvedData *load_grid_from_file(const char *filename)
 
 int find_word(const SolvedData *data, const char *word, int *x0, int *y0, int *x1, int *y1)
 {
+    int len = strlen(word);
 
+    return 0;
 }

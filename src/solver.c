@@ -136,7 +136,7 @@ SolvedData *load_grid_from_file(const char *filename)
     int current_row = 0;
     while ((nread = getline(&line, &len, file)) != -1 && current_row < rows)
     {
-        if (line[0] == '\n' || line[0] == '\r' || line[0] == '\0')
+        if (line[0] != '\n' && line[0] != '\r' && line[0] != '\0')
         {
             for (int i = 0; i < cols; i++)
             {

@@ -1,17 +1,5 @@
 #include "../include/solver.h"
 
-/*helper function to safely allocate memory and avoid silent failures
-if (ptr==NULL) return NULL does not work bcse it can do memory leak*/
-void *safe_malloc(size_t size)
-{
-    void *ptr = malloc(size);
-    if (ptr == NULL)
-    {
-        fprintf(stderr, "Error: Memory allocation failed\n");
-        exit(EXIT_FAILURE);
-    }
-    return ptr;
-}
 
 void free_solved_data(SolvedData *data)
 {
@@ -109,7 +97,7 @@ SolvedData *load_grid_from_file(const char *filename)
     //2nd pass setup and alloc
     for (int i = 0; i < rows; i++)
     {
-        data->grid[i] = malloc((cols + 1) * sizeof(char));
+        data->grid[i] = calloc((cols + 1), sizeof(char));
         if (data->grid[i] == NULL)
         {
             //clean up prev allocs rows on fails to avoid leaks

@@ -4,9 +4,25 @@
 
 int main(int argc, char *argv[])
 {
+    /*
+    argv[0]=programm name
+    argv[1]=filename
+    argv[2]=word
+    --> argc = 3 so
+    */
+    if (argc != 3)
+    {
+        fprintf(stderr, "Proper usage is: %s <filename> <word>\n", argv[0]);
+        return 1;
+    }
 
     //attempt to parse file and alloc SolvedData struct
     SolvedData *data = load_grid_from_file(argv[1]);
+    if (data == NULL)
+    {
+        fprintf(stderr, "Error: Failed to load grid from %s\n", argv[1]);
+        return 1;
+    }
 
     int x0, y0, x1, y1;
 

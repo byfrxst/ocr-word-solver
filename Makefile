@@ -16,6 +16,11 @@ all: $(OBJ)
 clean:
 	rm -f $(OBJ)
 
+# cleans .o and solver files
+fclean: clean
+	rm -f $(EXEC)
 
+# restart total compil from zero
+re: fclean all
 
-.PHONY: all clean 
+.PHONY: all clean fclean re

@@ -7,6 +7,15 @@ EXEC = solver #can be changed to ocr
 SRC = src/main.c src/solver.c src/preprocessing.c src/network.c
 OBJ = src/main.o src/solver.o src/preprocessing.o src/network.o
 
+all: $(OBJ)
+	$(CC) $(CFLAGS) -o $(EXEC) $(OBJ)
+
+%.o: %.c
+	$(CC) $(CFLAGS) -c $< -o $@
+
+clean:
+	rm -f $(OBJ)
+
 
 
 .PHONY: all clean 

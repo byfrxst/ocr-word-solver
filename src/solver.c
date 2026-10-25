@@ -169,6 +169,14 @@ SolvedData *load_grid_from_file(const char *filename)
 int find_word(const SolvedData *data, const char *word, int *x0, int *y0, int *x1, int *y1)
 {
     int len = strlen(word);
+    
+    int dirs[8][2] = {
+        {-1, -1}, {0, -1}, {1, -1},
+        {-1, 0},           {1, 0},
+        {-1, 1},  {0, 1},  {1, 1}
+        };
+
+
 
     return 0;
 }

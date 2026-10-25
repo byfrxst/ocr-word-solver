@@ -24,14 +24,14 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    
+    /*
     //debug for wsl
     printf("DEBUG - Rows : %d, Cols : %d\n", data->grid_rows, data->grid_cols);
     for (int i = 0; i < data->grid_rows; i++)
     {
         printf("DEBUG - Row %d : [%s]\n", i, data->grid[i]);
     }
-    
+    */
 
 
     int x0, y0, x1, y1;

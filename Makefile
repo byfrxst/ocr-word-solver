@@ -4,8 +4,14 @@ CFLAGS = -Wall -Wextra -Werror -g -pedantic -fsanitize=address,undefined -g3 -Wv
 EXEC = solver #can be changed to ocr
 
 # Source and object files
-SRC = src/main.c src/solver.c src/preprocessing.c src/network.c
-OBJ = src/main.o src/solver.o src/preprocessing.o src/network.o
+
+#when every file will have code
+#SRC = src/main.c src/solver.c src/preprocessing.c src/network.c
+#OBJ = src/main.o src/solver.o src/preprocessing.o src/network.o
+
+#to test only one part
+SRC = src/main.c src/solver.c
+OBJ = src/main.o src/solver.o
 
 all: $(OBJ)
 	$(CC) $(CFLAGS) -o $(EXEC) $(OBJ)

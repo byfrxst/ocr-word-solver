@@ -1,11 +1,11 @@
 #include "../include/solver.h"
 
 /*Helper function to safely allocate memory and avoid silent failures*/
-/*if (ptr==NULL) return NULL does not work bcse it creates a memory leak*/
+/*if (ptr==NULL) return NULL does not work bcse it can do memory leak*/
 void *safe_malloc(size_t size)
 {
     void *ptr = malloc(size);
-    if (!ptr)
+    if (ptr == NULL)
     {
         fprintf(stderr, "Error: Memory allocation failed\n");
         exit(EXIT_FAILURE);
@@ -15,24 +15,31 @@ void *safe_malloc(size_t size)
 
 void free_solved_data(SolvedData *data)
 {
-    if (!data)
+    if (data == NULL)
+    {
         return;
+    }
 
     if (data->grid)
     {
         for (int i = 0; i < data->grid_rows; i++)
+        {
             free(data->grid[i]);
+        }
         free(data->grid);
     }
 
     if (data->words)
     {
         for (int i = 0; i < data->word_count; i++)
+        {
             free(data->words[i]);
+        }
         free(data->words);
     }
 
     free(data);
+    retrun;
 }
 
 SolvedData *load_grid_from_file(const char *filename)
@@ -42,26 +49,121 @@ SolvedData *load_grid_from_file(const char *filename)
         fprintf(stderr, "Error: Filename is NULL\n");
         return NULL;
     }
+
     FILE *file = fopen(filename, "r");
+
     if (file == NULL)
     {
         fprintf(stderr, "Error: Could not open file %s\n", filename);
         return NULL;
     }
+
     int rows = 0;
     int cols = 0;
 
     char *line = NULL;
     size_t len = 0;
-    ssize_t read;
+    ssize_t nread; 
 
-    int read = 0;
-    while (read != -1)
+    //1st pass: count grid dimensions
+    while ((nread = getline(&line, &len, file)) != -1)
     {
-        read = getline(&line, &len, file);
-        
+        if (rows == 0)
+        {
+            while (line[cols] != '\n' && line[cols] != '\r' && line[cols] != '\0')
+            {
+                cols++;
+            }
+        }
+        if (line[0] != '\n' && line[0] != '\r' && line[0] != '\0')
+        {
+            rows++;
+        }
     }
 
+    SolvedData *data = malloc(sizeof(SolvedData));
+
+    if (data == NULL)
+    {
+        free(line);
+
+        fclose(file);
+        return NULL;
+    }
+
+    data->grid_rows = rows;
+    data->grid_cols = cols;
+    data->words = NULL;
+    data->word_count = 0;
+
+    data->grid = malloc(rows * sizeof(char *));
+    if (data->grid == NULL)
+    {
+        free(data);
+        free(line);
+
+        fclose(file);
+        return NULL;
+    }
+
+    //2nd pass setup and alloc
+    for (int i = 0; i < rows; i++)
+    {
+        data->grid[i] = malloc((cols + 1) * sizeof(char));
+        if (data->grid[i] == NULL)
+        {
+            //Clean up prev allocs rows on fails to avoid leaks
+            for (int j = 0; j < i; j++)
+            {
+                free(data->grid[j]);
+            }
+            free(data->grid);
+            free(data);
+            free(line);
+            fclose(file);
+            return NULL;
+        }
+    }
+
+    fclose(file);
+    file = fopen(filename, "r");
+
+    if (file == NULL)
+    {
+        fprintf(stderr, "Error: Could not reopen file %s\n", filename);
+
+        for (int i = 0; i < rows; i++)
+        {
+            free(data->grid[i]);
+        }
+
+        free(data->grid);
+        free(data);
+        free(line);
+
+        return NULL;
+    }
+
+    //2rd pass: load characters into the matrix
+    int current_row = 0;
+    while ((nread = getline(&line, &len, file)) != -1 && current_row < rows)
+    {
+        if (line[0] == '\n' || line[0] == '\r' || line[0] == '\0')
+        {
+            for (int i = 0; i < cols; i++)
+            {
+                data->grid[current_row][i] = line[i];
+            }
+            data->grid[current_row][cols] = '\0';
+            current_row++;
+        }
+    }
+
+    //bcse getline dynamically allocs mem even on failure: must free
+    free(line);
+    fclose(file);
+
+    return data;
 }
 
 int find_word(const SolvedData *data, const char *word, int *x0, int *y0, int *x1, int *y1)

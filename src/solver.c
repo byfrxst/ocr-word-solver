@@ -175,7 +175,7 @@ int find_word(const SolvedData *data, const char *word, int *x0, int *y0, int *x
     }
     if (x0 == NULL || x1 == NULL || y0 == NULL || y1== NULL)
     {
-        retrun 0;
+        return 0;
     }
 
     int len=strlen(word);

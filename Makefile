@@ -1,6 +1,6 @@
 # Compiler, compilation flags and output exe
 CC = gcc
-CFLAGS = -Wall -Wextra -Werror -g -pedantic -fsanitize=address,undefined -g3 -Wvla
+CFLAGS = -Wall -Wextra -Werror -pedantic -g3 -Wvla # -g -fsanitize=address,undefined
 EXEC = solver #can be changed to ocr
 
 # Source and object files

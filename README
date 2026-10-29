@@ -6,4 +6,42 @@ EPITA Toulouse
 OZENNE Noah
 NGUYEN MORY Mathis
 GERVEREAU Ewan
-TOURABI Haytam
+TOURABI Haytam## Partie image (programme `ocr`)
+
+Compilation : `make` (génère `solver` et `ocr`). Nécessite SDL2 et SDL2_image.
+
+### Commandes
+
+| Commande | Rôle |
+|---|---|
+| `./ocr grayscale <image> <sortie>` | Niveaux de gris |
+| `./ocr binarize <image> <sortie>` | Noir et blanc (seuil d'Otsu) |
+| `./ocr rotate <image> <angle> <sortie>` | Rotation manuelle (degrés, sens anti-horaire) |
+| `./ocr detect <image> <dossier>` | Détection + découpage des lettres |
+| `./ocr all <image> <dossier> [angle]` | Chaîne complète avec images intermédiaires |
+
+La sortie est en PNG, ou en BMP si le nom finit par `.bmp`.
+
+### Exemple
+
+```
+./ocr all images/level_1_image_1.png output
+./ocr all images/level_1_image_2_rotated.png output 12
+```
+
+Le dossier `output/` contient alors :
+- `step1_rotated.png` (si un angle est donné), `step2_grayscale.png`,
+  `step3_black_and_white.png`
+- `step4_detection.png` : grille en rouge, lettres de la grille en vert,
+  liste de mots en orange, mots en bleu, lettres des mots en magenta
+- `grid/row_RR_col_CC.png` : une image par lettre de la grille
+- `words/word_WW_letter_LL.png` : une image par lettre de chaque mot
+
+### Fichiers
+
+- `src/preprocessing.c` : chargement, niveaux de gris, noir et blanc, rotation
+- `src/segmentation.c` : détection de la grille, des cases, de la liste,
+  des mots et des lettres, sauvegarde des lettres
+- `src/ocr.c` : programme de démonstration
+- `include/character_image.h` : structure `CharacterImage` (lettre normalisée
+  16 x 16 envoyée au réseau de neurones)

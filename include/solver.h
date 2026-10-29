@@ -2,6 +2,17 @@
 #define SOLVER_H
 
 /*
+#define _POSIX_C_SOURCE 200809L
+#include <sys/types.h>
+if needed to compile with std=c99 later on
+*/
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+
+/*
 Structure representing the resolved data from the neural network.
 Defined by the interface contract for integration between modules.
 */

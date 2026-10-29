@@ -1,8 +1,8 @@
 # OCR Word Search Solver
 ## Contrat d'Interface et Spécifications Logicielles
 
-* **Équipe Projet :** EPITA S3
-* **Date :** 23 octobre 2026
+* **Équipe Projet :** EPITA S3 TLS-G8
+* **Date de rendu :** 30 octobre 2026
 
 ## Résumé
 

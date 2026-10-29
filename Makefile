@@ -29,7 +29,7 @@ fclean: clean
 # restart total compil from zero
 re: fclean all
 
-#
+#neural network test
 NETWORK_EXEC = test_vowels
 NETWORK_OBJ = src/main_test_neural.o src/network.o
 

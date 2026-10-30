@@ -103,7 +103,7 @@ void to_grayscale(SDL_Surface *surface)
 
 int otsu_threshold(SDL_Surface *gray)
 {
-    long histogram[256] = { 0 };
+    long histogram[256] = {0};
     long total = (long)gray->w * gray->h;
 
     // histogram of the gray levels (r = g = b on a grayscale surface)

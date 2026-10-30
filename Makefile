@@ -51,3 +51,13 @@ fclean: clean
 re: fclean all
 
 .PHONY: all clean fclean re
+
+# neural network test
+NETWORK_EXEC = test_vowels
+NETWORK_OBJ = src/main_test_neural.o src/network.o
+
+network: $(NETWORK_OBJ)
+	$(CC) $(CFLAGS) -o $(NETWORK_EXEC) $(NETWORK_OBJ) -lm
+	./$(NETWORK_EXEC)
+
+.PHONY: network

@@ -1,5 +1,6 @@
-/* The goal of this file is to test the neural network implementation by training it to recognize 5 different vowels (A, E, I, O, U) represented as 16x16 pixel images. The network consists of an input layer with 256 neurons (one for each pixel), a hidden layer with 32 neurons, and an output layer with 5 neurons (one for each vowel). The training process involves generating synthetic vowel images, performing forward and backward propagation, and adjusting the weights of the network based on the error between the predicted and target outputs. After training, the network is tested on the same dataset to evaluate its performance in recognizing the vowels.
- */
+/*The goal of this file is to test the neutal network implementation by hardcoding
+ the 5 vowels (A,E,I,O,U) in a 16x16 grid and training the network to recognize them.
+*/
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -85,7 +86,7 @@ void generate_vowel(double *pixels, int v)
     }
 }
 
-int main()
+int main(void)
 {
     int layer_sizes[] = {INPUT_SIZE, 32, NUM_CLASSES};
     Network *net = create_network(3, layer_sizes);

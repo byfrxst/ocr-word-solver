@@ -56,4 +56,4 @@ int save_weights(Network *net, const char *filename);
 // Loads the network weights and biases from a file
 int load_weights(Network *net, const char *filename);
 
-#endif // NETWORK_H
+#endif 

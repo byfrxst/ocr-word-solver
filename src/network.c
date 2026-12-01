@@ -35,12 +35,10 @@ Network *create_network(int num_layers, int *layer_sizes)
         net->layers[i].biases = malloc(out_size * sizeof(double));
         net->layers[i].outputs = malloc(out_size * sizeof(double));
         net->layers[i].inputs = malloc(in_size * sizeof(double));
-        net->layers[i].grad_weights = malloc(in_size * out_size * sizeof(double));
-        net->layers[i].grad_biases = malloc(out_size * sizeof(double));
 
         if (!net->layers[i].weights || !net->layers[i].biases ||
-            !net->layers[i].outputs || !net->layers[i].inputs ||
-            !net->layers[i].grad_weights || !net->layers[i].grad_biases)
+            !net->layers[i].outputs || !net->layers[i].inputs )
+            
         {
             fprintf(stderr, "Erreur d'allocation mémoire\n");
             free_network(net);
@@ -51,14 +49,12 @@ Network *create_network(int num_layers, int *layer_sizes)
         for (int j = 0; j < in_size * out_size; j++)
         {
             net->layers[i].weights[j] = ((double)rand() / RAND_MAX) - 0.5;
-            net->layers[i].grad_weights[j] = 0.0;
         }
 
         for (int j = 0; j < out_size; j++)
         {
             net->layers[i].biases[j] = 0.0;
             net->layers[i].outputs[j] = 0.0;
-            net->layers[i].grad_biases[j] = 0.0;
         }
 
         for (int j = 0; j < in_size; j++)
@@ -81,8 +77,6 @@ void free_network(Network *net)
         free(net->layers[i].biases);
         free(net->layers[i].outputs);
         free(net->layers[i].inputs);
-        free(net->layers[i].grad_weights);
-        free(net->layers[i].grad_biases);
     }
 
     free(net->layers);

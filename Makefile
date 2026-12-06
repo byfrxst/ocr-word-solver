@@ -4,14 +4,11 @@ CFLAGS = -Wall -Wextra -Werror -pedantic -g3 -Wvla -Iinclude
 EXEC = solver
 OCR_EXEC = ocr
 NET_EXEC = network
+# APP_EXEC = app
 
-# SDL2 flags: pkg-config if available, sdl2-config otherwise
-SDL_CFLAGS := $(shell pkg-config --cflags sdl2 SDL2_image 2>/dev/null)
-SDL_LIBS := $(shell pkg-config --libs sdl2 SDL2_image 2>/dev/null)
-ifeq ($(strip $(SDL_LIBS)),)
-SDL_CFLAGS := $(shell sdl2-config --cflags)
-SDL_LIBS := $(shell sdl2-config --libs) -lSDL2_image
-endif
+# SDL2 flags
+SDL_CFLAGS = `pkg-config --cflags sdl2 SDL2_image`
+SDL_LIBS = `pkg-config --libs sdl2 SDL2_image`
 
 # Source and object files
 
@@ -27,7 +24,17 @@ OCR_OBJ = $(OCR_SRC:.c=.o)
 NET_SRC = src/network.c src/main_test_neural.c
 NET_OBJ = $(NET_SRC:.c=.o)
 
-all: $(EXEC) $(OCR_EXEC) $(NET_EXEC)
+# pipeline bridge (image -> network -> solver)
+PIPE_SRC = src/pipeline.c
+PIPE_OBJ = $(PIPE_SRC:.c=.o)
+
+# full graphical app (uncomment when gui.c and main_app.c are ready)
+# APP_SRC = src/gui.c src/main_app.c
+# APP_OBJ = $(APP_SRC:.c=.o)
+# APP_DEPS = src/solver.o src/preprocessing.o src/segmentation.o \
+#            src/network.o $(PIPE_OBJ) $(APP_OBJ)
+
+all: $(EXEC) $(OCR_EXEC) $(NET_EXEC) $(PIPE_OBJ)
 
 $(EXEC): $(OBJ)
 	$(CC) $(CFLAGS) -o $@ $^
@@ -38,22 +45,26 @@ $(OCR_EXEC): $(OCR_OBJ)
 $(NET_EXEC): $(NET_OBJ)
 	$(CC) $(CFLAGS) -o $@ $^ -lm
 
-network: $(NET_EXEC)
+# $(APP_EXEC): $(APP_DEPS)
+# 	$(CC) $(CFLAGS) -o $@ $^ $(SDL_LIBS) -lm
 
-# only the image files need the SDL headers
-$(OCR_OBJ): IMG_FLAGS = $(SDL_CFLAGS)
+# only the files using SDL need the SDL headers
+$(OCR_OBJ) $(PIPE_OBJ): IMG_FLAGS = $(SDL_CFLAGS)
+# $(APP_OBJ): IMG_FLAGS = $(SDL_CFLAGS)
 
 %.o: %.c
 	$(CC) $(CFLAGS) $(IMG_FLAGS) -c $< -o $@
 
 clean:
-	rm -f $(OBJ) $(OCR_OBJ) $(NET_OBJ)
+	rm -f $(OBJ) $(OCR_OBJ) $(NET_OBJ) $(PIPE_OBJ)
+# 	rm -f $(APP_OBJ)
 
 # cleans .o and executables
 fclean: clean
 	rm -f $(EXEC) $(OCR_EXEC) $(NET_EXEC)
+# 	rm -f $(APP_EXEC)
 
 # restart total compil from zero
 re: fclean all
 
-.PHONY: all clean fclean re network
+.PHONY: all clean fclean re

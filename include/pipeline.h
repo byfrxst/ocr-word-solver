@@ -50,7 +50,7 @@ Builds SolvedData from 'binary' and 'layout' using 'net' to recognize each
 character of the grid and word list, then solves every word.
 Returns allocated PipelineResult on success, or NULL on error.
 */
-PipelineResult *pipeline_solve_layout(const BinaryImage *binary,
+PipelineResult *pipeline_solve_layout(BinaryImage *binary,
                                       Layout *layout, Network *net);
 
 /*

@@ -2,14 +2,8 @@
 #define NETWORK_H
 
 #include <stddef.h>
+#include "character_image.h"
 
-// Structure defining the character image coming from the preprocessing module
-typedef struct
-{
-    int width;             // Largeur de l'image (ex: 16 pixels)
-    int height;            // Hauteur de l'image (ex: 16 pixels)
-    unsigned char *pixels; // Tableau 1D binarisé (0 = fond, 1 = trait)
-} CharacterImage;
 
 // Structure representing a dense layer of the MLP
 typedef struct

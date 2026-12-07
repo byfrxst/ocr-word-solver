@@ -56,21 +56,52 @@ int main(int argc, char *argv[])
     argv[1] = optional image path
     argv[2] = optional weights path
     */
-    if (argv[1] == NULL)
-    {
-        fprintf(stderr, "Error: No image path provided\n");
-        return 1;
-    }
-    if (argv[2] == NULL)
-    {
-        fprintf(stderr, "Error: No weights path provided\n");
-        return 1;
-    }
     if (argc < 1 || argc > 3)
     {
-        fprintf(stderr, "Proper usage is: %s [image_path] [weights_path]\n", argv[0]);
+        fprintf(stderr, "Proper usage is: %s [image_path] [weights_path]\n",
+                argv[0]);
         return 1;
     }
+
+    char *img_path = NULL;
+    char *weights_path = NULL;
+
+    //assign optional arguments if provided
+    if (argc >= 2)
+    {
+        img_path = argv[1];
+    }
+    if (argc == 3)
+    {
+        weights_path = argv[2];
+    }
+
+    //init neural network
+    Network *net = init_default_network(weights_path);
+    if (net == NULL)
+    {
+        fprintf(stderr, "Error: failed to initialize neural network\n");
+        return 1;
+    }
+
+    //init sdl2 gui window and state
+    AppState *state = gui_init(net);
+    if (state == NULL)
+    {
+        free_network(net);
+        return 1;
+    }
+
+    //preload image if passed via cli
+    if (img_path != NULL)
+    {
+        gui_load_file(state, img_path);
+    }
+
+    //enter main gui loop and clean up on exit
+    gui_run(state);
+    gui_free(state);
+    free_network(net);
 
     return 0;
 }

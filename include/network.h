@@ -20,6 +20,7 @@ typedef struct
     double *biases;       // Array of biases [output_size]
     double *outputs;      // Output activations of this layer [output_size]
     double *inputs;       // Stored inputs from the forward pass (used for backprop)
+    double *deltas;
     
 } Layer;
 

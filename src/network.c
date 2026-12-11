@@ -35,9 +35,10 @@ Network *create_network(int num_layers, int *layer_sizes)
         net->layers[i].biases = malloc(out_size * sizeof(double));
         net->layers[i].outputs = malloc(out_size * sizeof(double));
         net->layers[i].inputs = malloc(in_size * sizeof(double));
+        net->layers[i].deltas = malloc(out_size * sizeof(double));
 
         if (!net->layers[i].weights || !net->layers[i].biases ||
-            !net->layers[i].outputs || !net->layers[i].inputs )
+            !net->layers[i].outputs || !net->layers[i].inputs || !net->layers[i].deltas)
             
         {
             fprintf(stderr, "Erreur d'allocation mémoire\n");
@@ -77,6 +78,7 @@ void free_network(Network *net)
         free(net->layers[i].biases);
         free(net->layers[i].outputs);
         free(net->layers[i].inputs);
+        free(net->layers[i].deltas);
     }
 
     free(net->layers);
@@ -116,17 +118,13 @@ void backward_propagation(Network *net, const double *target, double learning_ra
 {
     int num_layers = net->num_layers;
 
-    double **deltas = malloc(num_layers * sizeof(double *));
-    for (int i = 0; i < num_layers; i++)
-    {
-        deltas[i] = malloc(net->layers[i].output_size * sizeof(double));
-    }
+   
 
     Layer *output_layer = &net->layers[num_layers - 1];
     for (int j = 0; j < output_layer->output_size; j++)
     {
         double out = output_layer->outputs[j];
-        deltas[num_layers - 1][j] = (out - target[j]) * out * (1.0 - out);
+        net->layers[num_layers - 1].deltas[j] = (out - target[j]) * out * (1.0 - out);
     }
 
     for (int i = num_layers - 2; i >= 0; i--)
@@ -139,10 +137,10 @@ void backward_propagation(Network *net, const double *target, double learning_ra
             double error_sum = 0.0;
             for (int k = 0; k < next->output_size; k++)
             {
-                error_sum += next->weights[k * next->input_size + j] * deltas[i + 1][k];
+                error_sum += next->weights[k * next->input_size + j] * next->deltas[k];
             }
             double out = current->outputs[j];
-            deltas[i][j] = error_sum * out * (1.0 - out);
+            current->deltas[j] = error_sum * out * (1.0 - out);
         }
     }
 
@@ -152,8 +150,7 @@ void backward_propagation(Network *net, const double *target, double learning_ra
 
         for (int j = 0; j < layer->output_size; j++)
         {
-            double delta = deltas[i][j];
-
+            double delta = layer->deltas[j];
             layer->biases[j] -= learning_rate * delta;
 
             for (int k = 0; k < layer->input_size; k++)
@@ -164,23 +161,54 @@ void backward_propagation(Network *net, const double *target, double learning_ra
         }
     }
 
-    for (int i = 0; i < num_layers; i++)
-    {
-        free(deltas[i]);
-    }
-    free(deltas);
+    return;
 }
 
 void train(Network *net, double **dataset_inputs, double **dataset_targets, int dataset_size, int epochs, double learning_rate)
 {
+    int *indices = malloc(dataset_size * sizeof(int));
+    if (!indices)
+        return;
+
+    for (int i = 0; i < dataset_size; i++)
+        indices[i] = i;
+
+    int output_size = net->layers[net->num_layers - 1].output_size;
+
     for (int epoch = 0; epoch < epochs; epoch++)
     {
+        // Fisher-Yates
+        for (int i = dataset_size - 1; i > 0; i--)
+        {
+            int j = rand() % (i + 1);
+            int tmp = indices[i];
+            indices[i] = indices[j];
+            indices[j] = tmp;
+        }
+
+        int correct = 0;
+
         for (int i = 0; i < dataset_size; i++)
         {
-            forward_propagation(net, dataset_inputs[i]);
-            backward_propagation(net, dataset_targets[i], learning_rate);
+            int idx = indices[i];
+            double *outputs = forward_propagation(net, dataset_inputs[idx]);
+            backward_propagation(net, dataset_targets[idx], learning_rate);
+
+            // Compte les bonnes réponses pour suivre la progression
+            int pred = 0, target = 0;
+            for (int k = 1; k < output_size; k++)
+            {
+                if (outputs[k] > outputs[pred]) pred = k;
+                if (dataset_targets[idx][k] > dataset_targets[idx][target]) target = k;
+            }
+            if (pred == target) correct++;
         }
+
+        if ((epoch + 1) % 50 == 0 || epoch == epochs - 1)
+            printf("Epoch %d/%d - Precision : %.2f%%\n", epoch + 1, epochs, (double)correct / dataset_size * 100.0);
     }
+
+    free(indices);
 }
 
 int predict(Network *net, const CharacterImage *img)

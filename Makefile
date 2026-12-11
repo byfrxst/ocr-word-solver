@@ -21,7 +21,7 @@ OCR_SRC = src/ocr.c src/preprocessing.c src/segmentation.c
 OCR_OBJ = $(OCR_SRC:.c=.o)
 
 # network program (neural network standalone training/test)
-NET_SRC = src/network.c src/main_test_neural.c
+NET_SRC = src/network.c src/main_test_neural.c src/preprocessing.c src/segmentation.c
 NET_OBJ = $(NET_SRC:.c=.o)
 
 # pipeline bridge (image -> network -> solver)
@@ -43,13 +43,14 @@ $(OCR_EXEC): $(OCR_OBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(SDL_LIBS) -lm
 
 $(NET_EXEC): $(NET_OBJ)
-	$(CC) $(CFLAGS) -o $@ $^ -lm
+	$(CC) $(CFLAGS) -o $@ $^ $(SDL_LIBS) -lm
 
 $(APP_EXEC): $(APP_DEPS)
 	$(CC) $(CFLAGS) -o $@ $^ $(SDL_LIBS) -lm
 
 # only the files using SDL need the SDL headers
-$(OCR_OBJ) $(PIPE_OBJ) $(APP_OBJ): IMG_FLAGS = $(SDL_CFLAGS)
+
+$(OCR_OBJ) $(NET_OBJ) $(PIPE_OBJ) $(APP_OBJ): IMG_FLAGS = $(SDL_CFLAGS)
 
 %.o: %.c
 	$(CC) $(CFLAGS) $(IMG_FLAGS) -c $< -o $@

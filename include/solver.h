@@ -42,10 +42,18 @@ void free_solved_data(SolvedData *data);
 
 /*
 Searches for a word in all 8 directions within the grid.
-Starts by finding the first letter, then explores vectors.
-Word matching must be case-insensitive.
+Uses exact matching first, then falls back to visual-similarity matching
+to handle OCR character confusions (e.g. 'O' vs 'Q').
 Returns 1 if found (updating coordinates x0, y0, x1, y1), 0 otherwise.
 */
-int find_word(const SolvedData *data, const char *word, int *x0, int *y0, int *x1, int *y1);
+int find_word(SolvedData *data, char *word,
+              int *x0, int *y0, int *x1, int *y1);
+
+/*
+Searches for a word allowing up to 'max_cost' visually similar substitutions.
+Returns 1 if found, 0 otherwise.
+*/
+int find_word_fuzzy(SolvedData *data, char *word, int max_cost,
+                    int *x0, int *y0, int *x1, int *y1);
 
 #endif /* SOLVER_H */

@@ -204,7 +204,7 @@ void train(Network *net, double **dataset_inputs, double **dataset_targets, int 
             if (pred == target) correct++;
         }
 
-        if ((epoch + 1) % 50 == 0 || epoch == epochs - 1)
+        if ((epoch + 1) % 1 == 0 || epoch == epochs - 1)
             printf("Epoch %d/%d - Precision : %.2f%%\n", epoch + 1, epochs, (double)correct / dataset_size * 100.0);
     }
 

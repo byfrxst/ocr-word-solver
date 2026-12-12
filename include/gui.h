@@ -16,7 +16,7 @@
 #define VIEW_DETECT 3
 #define VIEW_SOLVE 4
 
-#define BTN_COUNT 10
+#define BTN_COUNT 13
 
 typedef struct
 {
@@ -34,6 +34,7 @@ typedef struct
     SDL_Texture *texture;
     double angle;
     int view_mode;
+    int clean_enabled;
     int selected_word;
     int running;
     char status_msg[128];

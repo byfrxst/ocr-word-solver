@@ -15,6 +15,9 @@
 #define BTN_VIEW_BIN 8
 #define BTN_VIEW_DET 9
 #define BTN_SOLVE 10
+#define BTN_AUTO 11
+#define BTN_CLEAN 12
+#define BTN_SAVE 13
 
 //5x7 bitmap glyphs: A-Z (0..25), 0-9 (26..35), punctuation (36..48)
 char gui_font[49][7] = {
@@ -238,17 +241,26 @@ void gui_refresh_texture(AppState *state)
     //apply preprocessing visualization based on selected mode
     if (state->view_mode == VIEW_GRAY)
     {
-        to_grayscale(surf);
+        prepare_grayscale(surf, state->clean_enabled);
     }
     else if (state->view_mode == VIEW_BIN)
     {
-        to_grayscale(surf);
+        prepare_grayscale(surf, state->clean_enabled);
         int th = otsu_threshold(surf);
         to_black_and_white(surf, th);
     }
     else if (state->view_mode == VIEW_DETECT)
     {
-        Layout *lay = pipeline_detect_from_surface(surf, NULL);
+        SDL_Surface *work = SDL_ConvertSurface(
+            surf, surf->format, 0);
+        Layout *lay = NULL;
+        if (work != NULL)
+        {
+            if (state->clean_enabled)
+                prepare_grayscale(work, 1);
+            lay = pipeline_detect_from_surface(work, NULL);
+            SDL_FreeSurface(work);
+        }
         if (lay != NULL)
         {
             SDL_Surface *drawn = draw_layout(surf, lay);
@@ -337,7 +349,18 @@ void gui_solve_current(AppState *state)
     state->selected_word = -1;
 
     //execute detection, neural prediction and fuzzy solver
-    state->result = pipeline_run(state->current_img, state->net);
+    SDL_Surface *work = SDL_ConvertSurface(
+        state->current_img, state->current_img->format, 0);
+    if (work == NULL)
+    {
+        snprintf(state->status_msg, sizeof(state->status_msg),
+                 "IMAGE COPY FAILED");
+        return;
+    }
+    if (state->clean_enabled)
+        prepare_grayscale(work, 1);
+    state->result = pipeline_run(work, state->net);
+    SDL_FreeSurface(work);
     if (state->result == NULL)
     {
         snprintf(state->status_msg, sizeof(state->status_msg),
@@ -370,11 +393,12 @@ void gui_setup_buttons(AppState *state)
     GuiButton *b = state->buttons;
 
     //rotation control buttons
-    b[0] = (GuiButton){{915, 75, 58, 30}, "-5", BTN_ROT_M5};
-    b[1] = (GuiButton){{980, 75, 58, 30}, "-1", BTN_ROT_M1};
-    b[2] = (GuiButton){{1045, 75, 58, 30}, "+1", BTN_ROT_P1};
-    b[3] = (GuiButton){{1110, 75, 58, 30}, "+5", BTN_ROT_P5};
-    b[4] = (GuiButton){{1175, 75, 70, 30}, "RST", BTN_ROT_RST};
+    b[0] = (GuiButton){{915, 75, 48, 30}, "-5", BTN_ROT_M5};
+    b[1] = (GuiButton){{968, 75, 48, 30}, "-1", BTN_ROT_M1};
+    b[2] = (GuiButton){{1021, 75, 48, 30}, "+1", BTN_ROT_P1};
+    b[3] = (GuiButton){{1074, 75, 48, 30}, "+5", BTN_ROT_P5};
+    b[4] = (GuiButton){{1127, 75, 48, 30}, "RST", BTN_ROT_RST};
+    b[10] = (GuiButton){{1180, 75, 65, 30}, "AUTO", BTN_AUTO};
 
     //pipeline intermediate view buttons
     b[5] = (GuiButton){{915, 145, 78, 30}, "ORIG", BTN_VIEW_ORIG};
@@ -383,7 +407,9 @@ void gui_setup_buttons(AppState *state)
     b[8] = (GuiButton){{1170, 145, 75, 30}, "DET", BTN_VIEW_DET};
 
     //main solve trigger button
-    b[9] = (GuiButton){{915, 190, 330, 38}, "RUN SOLVER", BTN_SOLVE};
+    b[9] = (GuiButton){{915, 190, 160, 38}, "RUN SOLVER", BTN_SOLVE};
+    b[11] = (GuiButton){{1081, 190, 82, 38}, "CLEAN", BTN_CLEAN};
+    b[12] = (GuiButton){{1169, 190, 76, 38}, "SAVE", BTN_SAVE};
 
     return;
 }
@@ -510,6 +536,7 @@ int gui_load_file(AppState *state, char *path)
         SDL_FreeSurface(state->current_img);
     }
 
+    state->clean_enabled = 0;
     state->base_img = loaded;
     state->current_img = SDL_ConvertSurface(loaded, loaded->format, 0);
     state->angle = 0.0;
@@ -518,6 +545,127 @@ int gui_load_file(AppState *state, char *path)
     snprintf(state->status_msg, sizeof(state->status_msg), "IMAGE LOADED");
     gui_refresh_texture(state);
     return 1;
+}
+
+/* Draw a closed capsule around a word without covering its letters. */
+static void draw_word_outline(SDL_Renderer *ren, int x0, int y0,
+                              int x1, int y1, double radius)
+{
+    const double pi = 3.14159265358979323846;
+    double angle = (x0 == x1 && y0 == y1) ? 0.0 :
+        atan2((double)y1 - y0, (double)x1 - x0);
+    int thickness = (int)lround(radius * 0.13);
+    if (thickness < 1)
+        thickness = 1;
+    for (int k = 0; k < thickness; k++)
+    {
+        double r = radius - k;
+        SDL_Point points[35];
+        for (int j = 0; j <= 16; j++)
+        {
+            double a = angle - pi / 2.0 + pi * j / 16.0;
+            points[j].x = x1 + (int)lround(r * cos(a));
+            points[j].y = y1 + (int)lround(r * sin(a));
+            a += pi;
+            points[17 + j].x = x0 + (int)lround(r * cos(a));
+            points[17 + j].y = y0 + (int)lround(r * sin(a));
+        }
+        points[34] = points[0];
+        SDL_RenderDrawLines(ren, points, 35);
+    }
+}
+
+/* Shared by the preview and the full-resolution exported image. */
+static void render_word_outlines(AppState *state, SDL_Renderer *ren,
+                                 SDL_Rect dst, double scale, int selected)
+{
+    if (state->result == NULL)
+        return;
+    Layout *lay = state->result->layout;
+    if (lay == NULL || lay->cells == NULL)
+        return;
+
+    for (int i = 0; i < state->result->result_count; i++)
+    {
+        WordResult wr = state->result->results[i];
+        if (!wr.found || (selected >= 0 && selected != i))
+            continue;
+        if (wr.x0 < 0 || wr.x0 >= lay->cols || wr.x1 < 0 ||
+            wr.x1 >= lay->cols || wr.y0 < 0 || wr.y0 >= lay->rows ||
+            wr.y1 < 0 || wr.y1 >= lay->rows)
+            continue;
+        Box c0 = lay->cells[wr.y0 * lay->cols + wr.x0];
+        Box c1 = lay->cells[wr.y1 * lay->cols + wr.x1];
+        int sx0 = dst.x + (int)((c0.x + c0.w / 2.0) * scale);
+        int sy0 = dst.y + (int)((c0.y + c0.h / 2.0) * scale);
+        int sx1 = dst.x + (int)((c1.x + c1.w / 2.0) * scale);
+        int sy1 = dst.y + (int)((c1.y + c1.h / 2.0) * scale);
+        int dim = c0.w < c0.h ? c0.w : c0.h;
+        double radius = fmax(2.0, dim * scale * 0.43);
+        if (selected == i)
+            SDL_SetRenderDrawColor(ren, 217, 119, 6, 255);
+        else
+            SDL_SetRenderDrawColor(ren, 5, 150, 105, 255);
+        draw_word_outline(ren, sx0, sy0, sx1, sy1, radius);
+    }
+}
+
+/* Save the rotated original and all found words, without the sidebar. */
+static void gui_save_solution(AppState *state)
+{
+    if (state->current_img == NULL || state->result == NULL)
+    {
+        snprintf(state->status_msg, sizeof(state->status_msg),
+                 "RUN SOLVER FIRST");
+        return;
+    }
+    SDL_Surface *out = SDL_ConvertSurface(state->current_img,
+                                          state->current_img->format, 0);
+    if (out == NULL)
+    {
+        snprintf(state->status_msg, sizeof(state->status_msg),
+                 "IMAGE COPY FAILED");
+        return;
+    }
+    SDL_Renderer *ren = SDL_CreateSoftwareRenderer(out);
+    if (ren == NULL)
+    {
+        SDL_FreeSurface(out);
+        snprintf(state->status_msg, sizeof(state->status_msg),
+                 "SAVE RENDERER FAILED");
+        return;
+    }
+    SDL_Rect dst = {0, 0, out->w, out->h};
+    render_word_outlines(state, ren, dst, 1.0, -1);
+    SDL_RenderPresent(ren);
+    SDL_DestroyRenderer(ren);
+
+    /* Select a new filename to preserve previous exports. */
+    char path[64] = "solved.png";
+    int index = 0;
+    FILE *existing = fopen(path, "rb");
+    while (existing != NULL && index < 9999)
+    {
+        fclose(existing);
+        index++;
+        snprintf(path, sizeof(path), "solved-%d.png", index);
+        existing = fopen(path, "rb");
+    }
+    int saved = 0;
+    if (existing != NULL)
+        fclose(existing);
+    else
+        saved = save_image(out, path) == 0;
+    SDL_FreeSurface(out);
+    if (saved)
+    {
+        snprintf(state->status_msg, sizeof(state->status_msg),
+                 "SAVED %s", path);
+        printf("Saved %s\n", path);
+    }
+    else
+        snprintf(state->status_msg, sizeof(state->status_msg),
+                 "SAVE FAILED");
 }
 
 //dispatch button action based on clicked button id
@@ -543,6 +691,37 @@ void gui_handle_button(AppState *state, int id)
     {
         gui_apply_rotation(state, 0.0);
     }
+    else if (id == BTN_AUTO && state->base_img != NULL)
+    {
+        SDL_Surface *work = SDL_ConvertSurface(
+            state->base_img, state->base_img->format, 0);
+        if (work == NULL)
+            return;
+        if (state->clean_enabled)
+            prepare_grayscale(work, 1);
+        double angle = detect_rotation_angle(work);
+        SDL_FreeSurface(work);
+        state->view_mode = VIEW_ORIG;
+        if (fabs(angle) < 1e-6)
+            gui_apply_rotation(state, 0.0);
+        else if (fabs(angle - state->angle) > 1e-6)
+            gui_apply_rotation(state, angle - state->angle);
+        else
+            gui_refresh_texture(state);
+        snprintf(state->status_msg, sizeof(state->status_msg),
+                 "AUTO ANGLE: %.1f DEG", state->angle);
+    }
+    else if (id == BTN_CLEAN && state->current_img != NULL)
+    {
+        state->clean_enabled = !state->clean_enabled;
+        free_pipeline_result(state->result);
+        state->result = NULL;
+        state->selected_word = -1;
+        state->view_mode = VIEW_GRAY;
+        gui_refresh_texture(state);
+        snprintf(state->status_msg, sizeof(state->status_msg),
+                 "CLEAN %s", state->clean_enabled ? "ON" : "OFF");
+    }
     else if (id == BTN_VIEW_ORIG)
     {
         state->view_mode = VIEW_ORIG;
@@ -566,6 +745,10 @@ void gui_handle_button(AppState *state, int id)
     else if (id == BTN_SOLVE)
     {
         gui_solve_current(state);
+    }
+    else if (id == BTN_SAVE)
+    {
+        gui_save_solution(state);
     }
     else
     {
@@ -617,58 +800,9 @@ void gui_handle_click(AppState *state, int mx, int my)
 //draw colored highlight lines over found words on the grid
 void gui_render_solution_lines(AppState *state, SDL_Rect dst, double scale)
 {
-    if (state->result == NULL || state->view_mode != VIEW_SOLVE)
-    {
-        return;
-    }
-
-    Layout *lay = state->result->layout;
-    if (lay == NULL || lay->cells == NULL)
-    {
-        return;
-    }
-
-    //iterate through all solved words
-    for (int i = 0; i < state->result->result_count; i++)
-    {
-        WordResult wr = state->result->results[i];
-        int show = wr.found &&
-                   (state->selected_word < 0 || state->selected_word == i);
-
-        if (show)
-        {
-            //get pixel boxes of 1st and last grid cells
-            Box c0 = lay->cells[wr.y0 * lay->cols + wr.x0];
-            Box c1 = lay->cells[wr.y1 * lay->cols + wr.x1];
-
-            //map cell centers from image space to scaled viewport coos
-            int sx0 = dst.x + (int)((c0.x + c0.w / 2.0) * scale);
-            int sy0 = dst.y + (int)((c0.y + c0.h / 2.0) * scale);
-            int sx1 = dst.x + (int)((c1.x + c1.w / 2.0) * scale);
-            int sy1 = dst.y + (int)((c1.y + c1.h / 2.0) * scale);
-
-            //compute line thickness proportional to cell size
-            int min_dim = c0.w < c0.h ? c0.w : c0.h;
-            int rad = (int)(min_dim * scale * 0.22);
-            if (rad < 3)
-            {
-                rad = 3;
-            }
-
-            //amber if word is selected in sidebar, green otherwise
-            if (state->selected_word == i)
-            {
-                SDL_SetRenderDrawColor(state->renderer, 245, 158, 11, 180);
-            }
-            else
-            {
-                SDL_SetRenderDrawColor(state->renderer, 16, 185, 129, 130);
-            }
-            gui_draw_thick_line(state->renderer, sx0, sy0, sx1, sy1, rad);
-        }
-    }
-
-    return;
+    if (state->view_mode == VIEW_SOLVE)
+        render_word_outlines(state, state->renderer, dst, scale,
+                             state->selected_word);
 }
 
 //render full frame: background, image viewport, sidebar and word list
@@ -730,7 +864,8 @@ void gui_render(AppState *state)
     {
         GuiButton btn = state->buttons[i];
         int active = 0;
-        if ((btn.id == BTN_VIEW_ORIG && state->view_mode == VIEW_ORIG) ||
+        if ((btn.id == BTN_CLEAN && state->clean_enabled) ||
+            (btn.id == BTN_VIEW_ORIG && state->view_mode == VIEW_ORIG) ||
             (btn.id == BTN_VIEW_GRAY && state->view_mode == VIEW_GRAY) ||
             (btn.id == BTN_VIEW_BIN && state->view_mode == VIEW_BIN) ||
             (btn.id == BTN_VIEW_DET && state->view_mode == VIEW_DETECT))

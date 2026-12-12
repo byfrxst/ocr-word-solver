@@ -101,6 +101,123 @@ void to_grayscale(SDL_Surface *surface)
     SDL_UnlockSurface(surface);
 }
 
+/* Stretch gray levels between robust histogram endpoints. */
+void enhance_contrast(SDL_Surface *gray)
+{
+    if (!gray || SDL_LockSurface(gray) != 0)
+        return;
+    size_t histogram[256] = {0};
+    size_t total = (size_t)gray->w * gray->h;
+    for (int y = 0; y < gray->h; y++)
+        for (int x = 0; x < gray->w; x++)
+        {
+            Uint8 r, g, b;
+            SDL_GetRGB(*pixel_at(gray, x, y), gray->format, &r, &g, &b);
+            histogram[r]++;
+        }
+
+    size_t tail = total / 200;
+    size_t count = 0;
+    int low = 0;
+    int high = 255;
+    while (low < 255 && count + histogram[low] <= tail)
+        count += histogram[low++];
+    count = 0;
+    while (high > 0 && count + histogram[high] <= tail)
+        count += histogram[high--];
+
+    if (high - low >= 8)
+    {
+        for (int y = 0; y < gray->h; y++)
+            for (int x = 0; x < gray->w; x++)
+            {
+                Uint32 *p = pixel_at(gray, x, y);
+                Uint8 r, g, b;
+                SDL_GetRGB(*p, gray->format, &r, &g, &b);
+                int value = ((int)r - low) * 255 / (high - low);
+                if (value < 0)
+                    value = 0;
+                if (value > 255)
+                    value = 255;
+                Uint8 v = (Uint8)value;
+                *p = SDL_MapRGB(gray->format, v, v, v);
+            }
+    }
+    SDL_UnlockSurface(gray);
+}
+
+/* Replace isolated outliers by the median of a 3 x 3 neighborhood.
+   Keep pixels supported by neighboring strokes, including thin lines. */
+void reduce_noise(SDL_Surface *gray)
+{
+    if (!gray || gray->w < 3 || gray->h < 3)
+        return;
+    SDL_Surface *src = SDL_ConvertSurface(gray, gray->format, 0);
+    if (!src)
+        return;
+    if (SDL_LockSurface(src) != 0)
+    {
+        SDL_FreeSurface(src);
+        return;
+    }
+    if (SDL_LockSurface(gray) != 0)
+    {
+        SDL_UnlockSurface(src);
+        SDL_FreeSurface(src);
+        return;
+    }
+    for (int y = 1; y < gray->h - 1; y++)
+        for (int x = 1; x < gray->w - 1; x++)
+        {
+            Uint8 vals[9];
+            int k = 0;
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    Uint8 r, g, b;
+                    SDL_GetRGB(*pixel_at(src, x + dx, y + dy),
+                               src->format, &r, &g, &b);
+                    vals[k++] = r;
+                }
+            int center = vals[4];
+            int support = 0;
+            for (int i = 0; i < 9; i++)
+                if (i != 4 && abs((int)vals[i] - center) <= 20)
+                    support++;
+            if (support > 1)
+                continue;
+            for (int i = 1; i < 9; i++)
+            {
+                Uint8 v = vals[i];
+                int j = i;
+                while (j > 0 && vals[j - 1] > v)
+                {
+                    vals[j] = vals[j - 1];
+                    j--;
+                }
+                vals[j] = v;
+            }
+            Uint8 median = vals[4];
+            if (abs(center - (int)median) >= 20)
+                *pixel_at(gray, x, y) = SDL_MapRGB(gray->format,
+                                                  median, median, median);
+        }
+    SDL_UnlockSurface(gray);
+    SDL_UnlockSurface(src);
+    SDL_FreeSurface(src);
+}
+
+/* Convert to grayscale and apply optional cleanup before binarization. */
+void prepare_grayscale(SDL_Surface *surface, int clean)
+{
+    to_grayscale(surface);
+    if (clean)
+    {
+        reduce_noise(surface);
+        enhance_contrast(surface);
+    }
+}
+
 int otsu_threshold(SDL_Surface *gray)
 {
     long histogram[256] = {0};
@@ -248,6 +365,115 @@ SDL_Surface *rotate_image(SDL_Surface *src, double angle)
     SDL_UnlockSurface(dst);
     SDL_UnlockSurface(src);
     return dst;
+}
+
+/* Score the alignment of ink along horizontal and vertical axes. */
+static double projection_score(const SDL_Point *points, int count,
+                               int *rows, int *cols, int bins, double angle)
+{
+    memset(rows, 0, (size_t)bins * sizeof(*rows));
+    memset(cols, 0, (size_t)bins * sizeof(*cols));
+    double c = cos(angle * PI / 180.0);
+    double s = sin(angle * PI / 180.0);
+    double center = bins / 2.0;
+    for (int i = 0; i < count; i++)
+    {
+        double x = points[i].x;
+        double y = points[i].y;
+        int row = (int)lround(y * c - x * s + center);
+        int col = (int)lround(x * c + y * s + center);
+        if (row >= 0 && row < bins)
+            rows[row]++;
+        if (col >= 0 && col < bins)
+            cols[col]++;
+    }
+    double score = 0;
+    for (int i = 0; i < bins; i++)
+        score += (double)rows[i] * rows[i] + (double)cols[i] * cols[i];
+    return score;
+}
+
+/* Estimate the correction angle in [-30, 30] degrees. */
+double detect_rotation_angle(SDL_Surface *surface)
+{
+    if (!surface)
+        return 0.0;
+    SDL_Surface *gray = SDL_ConvertSurfaceFormat(surface, PIXEL_FORMAT, 0);
+    if (!gray)
+        return 0.0;
+    to_grayscale(gray);
+    to_black_and_white(gray, otsu_threshold(gray));
+    BinaryImage *bin = surface_to_binary(gray);
+    SDL_FreeSurface(gray);
+    if (!bin)
+        return 0.0;
+
+    size_t size = (size_t)bin->width * bin->height;
+    size_t ink = 0;
+    for (size_t i = 0; i < size; i++)
+        ink += bin->pixels[i] != 0;
+    if (ink < 20)
+    {
+        free_binary_image(bin);
+        return 0.0;
+    }
+    size_t stride = (ink - 1) / 80000 + 1;
+    SDL_Point *points = malloc(80000 * sizeof(*points));
+    int bins = (int)ceil(hypot(bin->width, bin->height)) + 6;
+    int *rows = calloc((size_t)bins, sizeof(*rows));
+    int *cols = calloc((size_t)bins, sizeof(*cols));
+    double best = 0.0;
+    if (points && rows && cols)
+    {
+        size_t seen = 0;
+        int count = 0;
+        for (int y = 0; y < bin->height; y++)
+        {
+            for (int x = 0; x < bin->width; x++)
+            {
+                if (bin->pixels[(size_t)y * bin->width + x] &&
+                    seen++ % stride == 0)
+                {
+                    points[count++] = (SDL_Point){x - bin->width / 2,
+                                                 y - bin->height / 2};
+                }
+            }
+        }
+        double zero = projection_score(points, count, rows, cols, bins, 0);
+        double high = zero;
+        for (int a = -30; a <= 30; a++)
+        {
+            double score = projection_score(points, count, rows, cols,
+                                            bins, a);
+            if (score > high)
+            {
+                high = score;
+                best = a;
+            }
+        }
+        double coarse = best;
+        for (int i = -10; i <= 10; i++)
+        {
+            double a = coarse + i / 10.0;
+            if (a < -30 || a > 30)
+                continue;
+            double score = projection_score(points, count, rows, cols,
+                                            bins, a);
+            if (score > high)
+            {
+                high = score;
+                best = a;
+            }
+        }
+        /* Avoid rotating an already straight or ambiguous image. */
+        if (high < zero * 1.02 || fabs(best) < 0.15)
+            best = 0.0;
+    }
+    free(points);
+    free(rows);
+    free(cols);
+    free_binary_image(bin);
+    return best;
 }
 
 BinaryImage *surface_to_binary(SDL_Surface *bw)

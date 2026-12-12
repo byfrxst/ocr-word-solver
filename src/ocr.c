@@ -25,6 +25,7 @@ static void print_usage(const char *name)
     fprintf(stderr, "Usage:\n");
     fprintf(stderr, "  %s grayscale <image> <output>\n", name);
     fprintf(stderr, "  %s binarize <image> <output>\n", name);
+    fprintf(stderr, "  %s clean <image> <output>\n", name);
     fprintf(stderr, "  %s rotate <image> <angle> <output>\n", name);
     fprintf(stderr, "  %s detect <image> <output_dir>\n", name);
     fprintf(stderr, "  %s all <image> <output_dir> [angle]\n", name);
@@ -61,6 +62,17 @@ static int command_grayscale(const char *input, const char *output)
     if (image == NULL)
         return 1;
     to_grayscale(image);
+    int result = save_image(image, output);
+    SDL_FreeSurface(image);
+    return result == 0 ? 0 : 1;
+}
+
+static int command_clean(const char *input, const char *output)
+{
+    SDL_Surface *image = load_image(input);
+    if (image == NULL)
+        return 1;
+    prepare_grayscale(image, 1);
     int result = save_image(image, output);
     SDL_FreeSurface(image);
     return result == 0 ? 0 : 1;
@@ -198,6 +210,8 @@ int main(int argc, char *argv[])
 
     if (strcmp(command, "grayscale") == 0 && argc == 4)
         status = command_grayscale(argv[2], argv[3]);
+    else if (strcmp(command, "clean") == 0 && argc == 4)
+        status = command_clean(argv[2], argv[3]);
     else if (strcmp(command, "binarize") == 0 && argc == 4)
         status = command_binarize(argv[2], argv[3]);
     else if (strcmp(command, "rotate") == 0 && argc == 5)

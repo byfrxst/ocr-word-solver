@@ -499,21 +499,29 @@ static int find_words(const BinaryImage *img, Layout *layout, Box *boxes,
     if (n == 0)
         return 0;
 
-    // remove the noise: pieces much smaller than the typical letter
+    // Use the grid scale to reject specks before estimating text height.
+    int min_height = max_int(2, layout->grid.h / layout->rows / 4);
     int *heights = malloc((size_t)n * sizeof(int));
     if (heights == NULL)
         return -1;
+    int count = 0;
     for (int i = 0; i < n; i++)
-        heights[i] = boxes[i].h;
-    qsort(heights, (size_t)n, sizeof(int), compare_int);
-    int median = heights[n / 2];
+        if (boxes[i].h >= min_height)
+            heights[count++] = boxes[i].h;
+    if (count == 0)
+    {
+        free(heights);
+        return 0;
+    }
+    qsort(heights, (size_t)count, sizeof(int), compare_int);
+    int median = heights[count / 2];
     free(heights);
 
     // keep the real letters, and cut the ones that touch each other
     BoxList letters = { NULL, 0, 0 };
     for (int i = 0; i < n; i++)
     {
-        if (boxes[i].h * 3 < median)
+        if (boxes[i].h < min_height || boxes[i].h * 2 < median)
             continue;
         if (split_wide_box(img, boxes[i], &letters, 0) != 0)
         {
@@ -522,7 +530,9 @@ static int find_words(const BinaryImage *img, Layout *layout, Box *boxes,
         }
     }
 
-    int result = group_words(layout, letters.items, letters.count);
+    int result = 0;
+    if (letters.count > 0)
+        result = group_words(layout, letters.items, letters.count);
     free(letters.items);
     return result;
 }
@@ -644,6 +654,139 @@ error:
     return NULL;
 }
 
+/* Estimate regularly spaced letter centers when borders are missing. */
+static int aligned_axis(int *values, int n, int tolerance, int *centers)
+{
+    qsort(values, (size_t)n, sizeof(int), compare_int);
+    int count = 0;
+    for (int i = 0; i < n; )
+    {
+        int j = i + 1;
+        long sum = values[i];
+        while (j < n && values[j] - sum / (j - i) <= tolerance)
+            sum += values[j++];
+        if (j - i >= MIN_GRID_SIZE - 1)
+            centers[count++] = (int)(sum / (j - i));
+        i = j;
+    }
+    /* Keep the longest run with approximately constant spacing. */
+    int best = 0;
+    int start = 0;
+    for (int i = 0; i + 1 < count; i++)
+    {
+        int step = centers[i + 1] - centers[i];
+        if (step <= tolerance * 2)
+            continue;
+        int j = i + 2;
+        while (j < count && abs(centers[j] - centers[j - 1] - step)
+                <= max_int(2, step / 7))
+            j++;
+        if (j - i > best)
+        {
+            best = j - i;
+            start = i;
+        }
+    }
+    memmove(centers, centers + start, (size_t)best * sizeof(int));
+    return best;
+}
+
+static int centers_to_lines(int *centers, int n, int limit)
+{
+    int last = centers[n - 1] + (centers[n - 1] - centers[n - 2]) / 2;
+    int first = centers[0] - (centers[1] - centers[0]) / 2;
+    for (int i = n - 1; i > 0; i--)
+        centers[i] = (centers[i] + centers[i - 1]) / 2;
+    centers[0] = max_int(0, first);
+    centers[n] = min_int(limit, last);
+    return n + 1;
+}
+
+/* Fallback: use the dominant letter height and the regular grid lattice. */
+static Layout *build_aligned_layout(const BinaryImage *img,
+                                    const Labeling *lab)
+{
+    if (lab->count < MIN_GRID_SIZE * MIN_GRID_SIZE)
+        return NULL;
+    size_t size = (size_t)lab->count + 1;
+    int *heights = malloc(size * sizeof(int));
+    int *xs = malloc(size * sizeof(int));
+    int *ys = malloc(size * sizeof(int));
+    int *vlines = malloc(size * sizeof(int));
+    int *hlines = malloc(size * sizeof(int));
+    Box *outside = malloc(size * sizeof(Box));
+    Layout *layout = calloc(1, sizeof(Layout));
+    if (!heights || !xs || !ys || !vlines || !hlines || !outside || !layout)
+        goto error;
+    int n = 0;
+    for (int i = 0; i < lab->count; i++)
+    {
+        Box b = component_box(&lab->comps[i]);
+        if (b.h >= 5 && b.w <= b.h * 2 && b.h < img->height / 5
+            && lab->comps[i].count >= MIN_COMPONENT_PIXELS)
+            heights[n++] = b.h;
+    }
+    if (n < MIN_GRID_SIZE * MIN_GRID_SIZE)
+        goto error;
+    qsort(heights, (size_t)n, sizeof(int), compare_int);
+    int height = heights[n / 2];
+    int band = max_int(2, height / 8);
+    n = 0;
+    for (int i = 0; i < lab->count; i++)
+    {
+        Box b = component_box(&lab->comps[i]);
+        if (abs(b.h - height) <= band && b.w <= b.h * 2
+            && lab->comps[i].count >= MIN_COMPONENT_PIXELS)
+        {
+            xs[n] = b.x + b.w / 2;
+            ys[n++] = b.y + b.h / 2;
+        }
+    }
+    int tolerance = max_int(2, height / 3);
+    int cols = aligned_axis(xs, n, tolerance, vlines);
+    int rows = aligned_axis(ys, n, tolerance, hlines);
+    if (cols < MIN_GRID_SIZE || rows < MIN_GRID_SIZE)
+        goto error;
+    centers_to_lines(vlines, cols, img->width);
+    centers_to_lines(hlines, rows, img->height);
+    layout->grid = (Box){vlines[0], hlines[0],
+        vlines[cols] - vlines[0], hlines[rows] - hlines[0]};
+    layout->rows = rows;
+    layout->cols = cols;
+    size_t cells = (size_t)rows * cols;
+    if (cells > (size_t)n * 2)
+        goto error;
+    layout->cells = malloc(cells * sizeof(Box));
+    layout->grid_letters = calloc(cells, sizeof(Box));
+    if (!layout->cells || !layout->grid_letters)
+        goto error;
+    fill_cells(layout, vlines, hlines);
+    int words = sort_components(layout, lab, -1, vlines, hlines, outside);
+    size_t found = 0;
+    for (size_t i = 0; i < cells; i++)
+        if (layout->grid_letters[i].w > 0)
+            found++;
+    if (found * 10 < cells * 9 || find_words(img, layout, outside, words))
+        goto error;
+    free(heights);
+    free(xs);
+    free(ys);
+    free(vlines);
+    free(hlines);
+    free(outside);
+    return layout;
+
+error:
+    free(heights);
+    free(xs);
+    free(ys);
+    free(vlines);
+    free(hlines);
+    free(outside);
+    free_layout(layout);
+    return NULL;
+}
+
 Layout *detect_layout(const BinaryImage *img)
 {
     Labeling lab;
@@ -653,6 +796,8 @@ Layout *detect_layout(const BinaryImage *img)
         return NULL;
     }
     Layout *layout = build_layout(img, &lab);
+    if (layout == NULL)
+        layout = build_aligned_layout(img, &lab);
     free_labeling(&lab);
     return layout;
 }

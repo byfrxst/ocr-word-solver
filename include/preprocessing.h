@@ -31,6 +31,11 @@ int save_image(struct SDL_Surface *surface, const char *path);
 /* Converts a surface to grayscale (in place). */
 void to_grayscale(struct SDL_Surface *surface);
 
+/* Optional grayscale cleanup, in place. */
+void enhance_contrast(struct SDL_Surface *gray);
+void reduce_noise(struct SDL_Surface *gray);
+void prepare_grayscale(struct SDL_Surface *surface, int clean);
+
 /* Computes the Otsu threshold of a grayscale surface.
    Pixels <= threshold are ink, the others are background. */
 int otsu_threshold(struct SDL_Surface *gray);
@@ -42,6 +47,9 @@ void to_black_and_white(struct SDL_Surface *gray, int threshold);
    for a positive angle). The new surface is big enough to hold the
    whole rotated image, empty areas are white. Returns NULL on error. */
 struct SDL_Surface *rotate_image(struct SDL_Surface *surface, double angle);
+
+/* Returns the estimated deskew correction in degrees. */
+double detect_rotation_angle(struct SDL_Surface *surface);
 
 /* Converts a black and white surface to a BinaryImage. */
 BinaryImage *surface_to_binary(struct SDL_Surface *bw);

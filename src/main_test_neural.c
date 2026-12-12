@@ -156,24 +156,37 @@ int load_dataset(const char *root_dir, double ***out_inputs,
             }
             target[c] = 1.0;
 
+
+           if (count >= capacity)
+{
+    capacity *= 2;
+    double **new_in = realloc(inputs,
+        (size_t)capacity * sizeof(double *));
+    if (!new_in)
+    {
+        free(vec);
+        free(target);
+        closedir(dir);
+        *out_inputs = inputs;
+        *out_targets = targets;
+        return count;
+    }
+    inputs = new_in;
+
+    double **new_tg = realloc(targets,
+        (size_t)capacity * sizeof(double *));
+    if (!new_tg)
+    {
+        free(vec);
+        free(target);
+        closedir(dir);
+        *out_inputs = inputs;
+        *out_targets = targets;
+        return count;
+    }
+    targets = new_tg;
+}
             /* Double la capacite des tableaux des qu'ils sont pleins */
-            if (count >= capacity)
-            {
-                capacity *= 2;
-                double **new_in = realloc(inputs, (size_t)capacity * sizeof(double *));
-                double **new_tg = realloc(targets, (size_t)capacity * sizeof(double *));
-                if (!new_in || !new_tg)
-                {
-                    free(vec);
-                    free(target);
-                    closedir(dir);
-                    *out_inputs = inputs;
-                    *out_targets = targets;
-                    return count;
-                }
-                inputs = new_in;
-                targets = new_tg;
-            }
 
             inputs[count] = vec;
             targets[count] = target;

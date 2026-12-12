@@ -1,9 +1,9 @@
 /*
- * Programme autonome d'entrainement et d'evaluation du reseau de neurones (MLP).
- * Charge les images PNG du dataset (dossiers A a Z), les normalise en 16x16
- * avec exactement les memes fonctions que le module Image, decoupe les donnees
- * en trois ensembles (80% entrainement, 10% validation, 10% test final), puis
- * sauvegarde les poids entraines dans letters_16x16.weights.
+- Programme autonome d'entrainement et d'evaluation du reseau de neurones (MLP).
+- Charge les images PNG du dataset (dossiers A a Z), les normalise en 16x16
+- avec exactement les memes fonctions que le module Image, decoupe les donnees
+- en trois ensembles (80% entrainement, 10% validation, 10% test final), puis
+- sauvegarde les poids entraines dans letters_16x16.weights.
  */
 
 #include <stdio.h>
@@ -29,9 +29,9 @@ int has_png_extension(const char *name)
 }
 
 /*
- * Determine la boite englobante serree autour des pixels d'encre (valeur 1).
- * Permet a extract_character() de centrer et redimensionner la lettre
- * exactement comme lorsqu'elle est extraite d'une vraie grille de mots meles.
+- Determine la boite englobante serree autour des pixels d'encre (valeur 1).
+- Permet a extract_character() de centrer et redimensionner la lettre
+- exactement comme lorsqu'elle est extraite d'une vraie grille de mots meles.
  */
 Box find_tight_box(const BinaryImage *bin)
 {
@@ -66,9 +66,9 @@ Box find_tight_box(const BinaryImage *bin)
 }
 
 /*
- * Charge une image PNG, applique la chaine de pretraitement du projet
- * (niveaux de gris, seuillage d'Otsu, binarisation) puis la normalise en
- * grille 16x16 convertie en vecteur de 256 doubles pour le MLP.
+- Charge une image PNG, applique la chaine de pretraitement du projet
+- (niveaux de gris, seuillage d'Otsu, binarisation) puis la normalise en
+- grille 16x16 convertie en vecteur de 256 doubles pour le MLP.
  */
 double *image_to_input(const char *path)
 {
@@ -103,9 +103,9 @@ double *image_to_input(const char *path)
 }
 
 /*
- * Parcourt les 26 dossiers (A a Z) du dataset, convertit chaque image PNG
- * en vecteur d'entree et cree le vecteur cible en one-hot encoding
- * (1.0 sur l'indice de la lettre attendue, 0.0 sur les 25 autres).
+- Parcourt les 26 dossiers (A a Z) du dataset, convertit chaque image PNG
+- en vecteur d'entree et cree le vecteur cible en one-hot encoding
+- (1.0 sur l'indice de la lettre attendue, 0.0 sur les 25 autres).
  */
 int load_dataset(const char *root_dir, double ***out_inputs,
                  double ***out_targets)
@@ -160,8 +160,16 @@ int load_dataset(const char *root_dir, double ***out_inputs,
             if (count >= capacity)
             {
                 capacity *= 2;
-                double **new_in = realloc(inputs, (size_t)capacity * sizeof(double *));
-                double **new_tg = realloc(targets, (size_t)capacity * sizeof(double *));
+                double **new_in =
+                    realloc(inputs, (size_t)capacity * sizeof(double *));
+                if (new_in)
+                    inputs = new_in;
+
+                double **new_tg =
+                    realloc(targets, (size_t)capacity * sizeof(double *));
+                if (new_tg)
+                    targets = new_tg;
+
                 if (!new_in || !new_tg)
                 {
                     free(vec);
@@ -171,8 +179,6 @@ int load_dataset(const char *root_dir, double ***out_inputs,
                     *out_targets = targets;
                     return count;
                 }
-                inputs = new_in;
-                targets = new_tg;
             }
 
             inputs[count] = vec;
@@ -189,8 +195,8 @@ int load_dataset(const char *root_dir, double ***out_inputs,
 }
 
 /*
- * Calcule le taux de bonnes predictions du reseau sur un ensemble donne
- * en comparant le neurone le plus actif (argmax) a la classe attendue.
+- Calcule le taux de bonnes predictions du reseau sur un ensemble donne
+- en comparant le neurone le plus actif (argmax) a la classe attendue.
  */
 double evaluate_accuracy(Network *net, double **inputs,
                          double **targets, int size)
@@ -240,8 +246,8 @@ int main(int argc, char *argv[])
     }
 
     /*
-     * Melange aleatoire complet (Fisher-Yates) avant le decoupage 80 / 10 / 10,
-     * afin que chaque sous-ensemble contienne une repartition equilibree de A a Z.
+- Melange aleatoire complet (Fisher-Yates) avant le decoupage 80 / 10 / 10,
+- afin que chaque sous-ensemble contienne une repartition equilibree de A a Z.
      */
     for (int i = total - 1; i > 0; i--)
     {

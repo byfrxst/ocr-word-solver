@@ -45,3 +45,5 @@ Le dossier `output/` contient alors :
 - `src/ocr.c` : programme de démonstration
 - `include/character_image.h` : structure `CharacterImage` (lettre normalisée
   16 x 16 envoyée au réseau de neurones)
+
+- **Dataset :** LetterLab Lite (CC BY-SA 4.0) utilisé pour l'entraînement du réseau de neurones.

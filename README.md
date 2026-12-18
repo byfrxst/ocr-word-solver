@@ -3,7 +3,6 @@
 ![C](https://img.shields.io/badge/C-A8B9CC?style=for-the-badge&logo=c&logoColor=white)
 ![SDL2](https://img.shields.io/badge/SDL2-1E3A8A?style=for-the-badge)
 ![Make](https://img.shields.io/badge/Make-427819?style=for-the-badge&logo=gnu-make&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)
 
 An end-to-end **Optical Character Recognition (OCR) Word Search Solver** written in **C** using **SDL2**. Built as part of the **[EPITA](https://www.epita.fr/en/)** 2nd year engineering curriculum, this application takes an image of a word search puzzle (even tilted or noisy), preprocesses it, extracts the grid and word list, recognizes the characters via a neural network built from scratch, and highlights the solved words directly through an interactive graphical user interface.
 
